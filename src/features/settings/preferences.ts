@@ -16,26 +16,25 @@ export interface ReadingSettings {
 export interface Preferences {
   version: 1;
   reading: ReadingSettings;
-  search: { keyword: string; target: RemoteQuery["target"]; local: LocalRules };
+  search: { target: RemoteQuery["target"]; local: LocalRules };
 }
 export const STORAGE_KEY = "pixivpp.preferences.v1";
 export function defaultPreferences(): Preferences {
   return {
     version: 1,
     reading: {
-      theme: "paper",
-      font: "serif",
-      fontSize: 20,
+      theme: "day",
+      font: "sans",
+      fontSize: 18,
       lineHeight: 1.85,
       paragraphSpacing: 1.2,
       width: 720,
-      background: "#f5efdf",
-      foreground: "#302b25",
+      background: "#ffffff",
+      foreground: "#1f1f1f",
       customColors: false,
       customCss: "",
     },
     search: {
-      keyword: "",
       target: "partial_match_for_tags",
       local: defaultRules(),
     },
@@ -106,10 +105,6 @@ export function parsePreferences(raw: string | null): Preferences {
             : "",
       },
       search: {
-        keyword:
-          typeof value.search?.keyword === "string"
-            ? value.search.keyword.slice(0, 500)
-            : "",
         target: [
           "partial_match_for_tags",
           "exact_match_for_tags",

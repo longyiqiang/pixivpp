@@ -7,24 +7,45 @@ import {
   nativeAvailable,
 } from "../../platform/pixiv";
 import type { Account, AccountStatus } from "../../platform/pixiv";
+import { FilterFields, SortFields } from "../search/FilterPanel";
+import { validateRules } from "../search/plan";
+import { defaultRules } from "../search/types";
+import type { LocalRules } from "../search/types";
 
 export function Settings({
   account,
   accountError,
   onAccount,
   onResetReading,
+  filterDefaults,
+  onFilterDefaults,
   close,
 }: {
   account: Account | null;
   accountError: string;
   onAccount: (value: AccountStatus) => void;
   onResetReading: () => void;
+  filterDefaults: LocalRules;
+  onFilterDefaults: (value: LocalRules) => void;
   close: () => void;
 }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [token, setToken] = useState("");
+  const [filters, setFilters] = useState(() => structuredClone(filterDefaults));
+  const [filterError, setFilterError] = useState("");
+  // Saves on every valid change, so new searches always start from these rules.
+  function changeFilters(value: LocalRules) {
+    setFilters(value);
+    try {
+      validateRules(value);
+      onFilterDefaults(structuredClone(value));
+      setFilterError("");
+    } catch (reason) {
+      setFilterError(asError(reason).message);
+    }
+  }
   async function accountAction(action: () => Promise<void | AccountStatus>) {
     setBusy(true);
     setError("");
@@ -44,10 +65,7 @@ export function Settings({
   return (
     <main className="settings-page">
       <div className="settings-heading">
-        <div>
-          <span className="eyebrow">按照自己的习惯</span>
-          <h1>设置</h1>
-        </div>
+        <h1>设置</h1>
         <button onClick={close}>← 返回</button>
       </div>
       <section className="settings-card">
@@ -115,10 +133,29 @@ export function Settings({
         </details>
       </section>
       <section className="settings-card">
-        <h2>阅读与搜索偏好</h2>
+        <h2>默认筛选</h2>
         <p>
-          阅读样式在阅读页的“排版”面板中调整，修改即时保存。默认搜索条件在搜索页筛选栏中设定。
+          修改即时保存，并立即应用到搜索页；每次启动也从这里开始。在搜索页“高级筛选”中的临时调整不会改动这里。
         </p>
+        <FilterFields rules={filters} onChange={changeFilters} />
+        <div className="default-sort">
+          <span>默认排序</span>
+          <SortFields rules={filters} onChange={changeFilters} />
+        </div>
+        {filterError && (
+          <p className="error" role="alert">
+            {filterError}
+          </p>
+        )}
+        <div className="button-row">
+          <button onClick={() => changeFilters(defaultRules())}>
+            清空默认筛选
+          </button>
+        </div>
+      </section>
+      <section className="settings-card">
+        <h2>阅读偏好</h2>
+        <p>阅读样式在阅读页的“排版”面板中调整，修改即时保存。</p>
         <div className="button-row">
           <button
             onClick={() => {

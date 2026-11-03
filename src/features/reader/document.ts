@@ -55,12 +55,12 @@ export function readerDocument(
     ? [settings.background, settings.foreground]
     : {
         paper: ["#f5efdf", "#302b25"],
-        day: ["#ffffff", "#273b38"],
-        night: ["#232b27", "#d0d5cd"],
+        day: ["#ffffff", "#1f1f1f"],
+        night: ["#1f1f1f", "#d6d6d6"],
       }[settings.theme];
   const font = {
     serif: '"Songti SC", "Noto Serif CJK SC", serif',
-    sans: '"PingFang SC", "Noto Sans CJK SC", sans-serif',
+    sans: '"Hiragino Sans", "PingFang SC", "Noto Sans CJK SC", sans-serif',
     system: "-apple-system, BlinkMacSystemFont, sans-serif",
   }[settings.font];
   // Escaping '<' prevents user CSS from breaking out of the style element.

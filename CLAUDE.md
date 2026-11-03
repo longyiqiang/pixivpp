@@ -19,9 +19,9 @@ npm run format      # prettier；Rust 用 cargo fmt
 
 - `src/App.tsx`：视图切换、搜索表单与结果列表；账号和搜索会话状态在下面的 hook 中。
 - `src/features/account/useAccount.ts`：账号状态与事件监听；账号变化前回调重置搜索和阅读会话。
-- `src/features/search`：`plan.ts` 校验输入（`validateRules`）并生成 `RemoteQuery`；`filter.ts` 负责去重、本地过滤和稳定排序，纯函数，测试在 `search.test.ts`。`useSearchSession.ts` 管理分页请求与中止，`FilterPanel.tsx` 是筛选栏（含“设为默认”）。
+- `src/features/search`：`plan.ts` 校验输入（`validateRules`）并生成 `RemoteQuery`；`filter.ts` 负责去重、本地过滤和稳定排序，纯函数，测试在 `search.test.ts`。`useSearchSession.ts` 管理分页请求与中止，`FilterPanel.tsx` 导出筛选字段与排序控件，供搜索页“高级筛选”面板（含“设为默认”）和设置页共用。
 - `src/features/reader`：`document.ts` 把 Pixiv 标记转为转义后的 HTML 文档；`Reader.tsx` 用 `sandbox=""` 的 iframe 显示；`ReadingPanel.tsx` 是排版面板，修改即时保存。
-- `src/features/settings`：`Settings.tsx` 只有账号和恢复默认；`preferences.ts` 是 localStorage 中的 v1 偏好（`pixivpp.preferences.v1`），读取时逐字段校验并回落默认值。
+- `src/features/settings`：`Settings.tsx` 包含账号、默认筛选（即时保存并同步到搜索页）和恢复默认阅读样式；`preferences.ts` 是 localStorage 中的 v1 偏好（`pixivpp.preferences.v1`），读取时逐字段校验并回落默认值。
 - `src/platform/pixiv.ts`：`invoke` 桥接，实现 `NovelProvider`。`src/providers/demo.ts` 是同一接口的虚构样例，仅在非 Tauri 环境使用。
 - `src-tauri/src/lib.rs`：Tauri 命令（`pixiv_account/login/import_token/logout/search/read`）。
 - `src-tauri/src/pixiv/`：`mod.rs` 定义 `PixivService`；`auth.rs` 登录窗口、令牌刷新、钥匙串；`client.rs` 带鉴权请求与错误映射；`novel.rs` 搜索、正文与分页白名单；`model.rs` 响应映射与正文 JSON 提取。

@@ -18,7 +18,6 @@ describe("saved preferences", () => {
     const settings = defaultPreferences();
     settings.reading.customCss = ".reader p { text-indent: 2em; }";
     settings.reading.fontSize = 26;
-    settings.search.keyword = "原创";
     settings.search.local.bookmarks = { min: 50, max: 300 };
     settings.search.local.excludedTags = ["悲剧"];
     savePreferences(settings);
@@ -50,6 +49,7 @@ describe("saved preferences", () => {
           theme: "invalid",
         },
         search: {
+          keyword: "原创",
           target: "invalid",
           local: {
             views: { min: -2, max: 20 },
@@ -61,7 +61,9 @@ describe("saved preferences", () => {
     expect(result.reading.fontSize).toBe(40);
     expect(result.reading.width).toBe(320);
     expect(result.reading.lineHeight).toBe(1.85);
-    expect(result.reading.background).toBe("#f5efdf");
+    expect(result.reading.background).toBe("#ffffff");
+    // Older versions saved a default keyword; the search box now always starts empty.
+    expect(result.search).not.toHaveProperty("keyword");
     expect(result.search.local.views).toEqual({ max: 20 });
     expect(result.search.local.sort).toEqual(
       defaultPreferences().search.local.sort,

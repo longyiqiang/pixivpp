@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useAccount } from "./features/account/useAccount";
 import { filterAndSort } from "./features/search/filter";
-import { FilterPanel } from "./features/search/FilterPanel";
+import {
+  activeFilters,
+  FilterPanel,
+  SortFields,
+} from "./features/search/FilterPanel";
 import { createSearchPlan, validateRules } from "./features/search/plan";
-import type {
-  LocalRules,
-  RemoteQuery,
-  SortField,
-} from "./features/search/types";
+import type { LocalRules, RemoteQuery } from "./features/search/types";
 import { useSearchSession } from "./features/search/useSearchSession";
 import { Reader } from "./features/reader/Reader";
 import { demoProvider } from "./providers/demo";
@@ -17,7 +17,6 @@ import {
   defaultPreferences,
   loadPreferences,
   savePreferences,
-  sortRules,
 } from "./features/settings/preferences";
 import type { Preferences } from "./features/settings/preferences";
 import { nativeAvailable, pixivProvider } from "./platform/pixiv";
@@ -31,7 +30,7 @@ const number = (value: number | null) =>
 export default function App() {
   const [preferences, setPreferences] = useState(loadPreferences);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [keyword, setKeyword] = useState(preferences.search.keyword);
+  const [keyword, setKeyword] = useState("");
   const [target, setTarget] = useState<RemoteQuery["target"]>(
     preferences.search.target,
   );
@@ -39,6 +38,7 @@ export default function App() {
     structuredClone(preferences.search.local),
   );
   const [reading, setReading] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const session = useSearchSession(provider);
   const { items, query, cursor, busy, error } = session;
   const {
@@ -59,8 +59,6 @@ export default function App() {
     setPreferences(next);
   }
   function restoreDefaults() {
-    session.reset();
-    setKeyword(preferences.search.keyword);
     setTarget(preferences.search.target);
     setRules(structuredClone(preferences.search.local));
   }
@@ -68,7 +66,7 @@ export default function App() {
     validateRules(rules);
     updatePreferences({
       ...preferences,
-      search: { keyword, target, local: structuredClone(rules) },
+      search: { target, local: structuredClone(rules) },
     });
   }
   function search(event: FormEvent) {
@@ -97,6 +95,37 @@ export default function App() {
           pixiv<span>pp</span>
           <small>小说</small>
         </button>
+        {!settingsOpen && !reading && (
+          <form className="search-bar" onSubmit={search}>
+            <label className="sr-only" htmlFor="keyword">
+              搜索标签
+            </label>
+            <span aria-hidden="true">⌕</span>
+            <input
+              id="keyword"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="搜索小说标签"
+            />
+            <select
+              aria-label="搜索范围"
+              value={target}
+              onChange={(e) =>
+                setTarget(e.target.value as RemoteQuery["target"])
+              }
+            >
+              <option value="partial_match_for_tags">标签部分匹配</option>
+              <option value="exact_match_for_tags">标签完全匹配</option>
+              <option value="keyword">关键词</option>
+            </select>
+            <button
+              className="primary"
+              disabled={busy || (nativeAvailable && !account)}
+            >
+              搜索
+            </button>
+          </form>
+        )}
         <div className="header-actions">
           <span className="stage">
             {!nativeAvailable ? "演示样例" : account ? account.name : "未登录"}
@@ -115,6 +144,14 @@ export default function App() {
               reading: defaultPreferences().reading,
             })
           }
+          filterDefaults={preferences.search.local}
+          onFilterDefaults={(local) => {
+            updatePreferences({
+              ...preferences,
+              search: { ...preferences.search, local },
+            });
+            setRules(structuredClone(local));
+          }}
           close={() => setSettingsOpen(false)}
         />
       ) : reading ? (
@@ -152,157 +189,102 @@ export default function App() {
               </span>
             )}
           </div>
-          <form className="search-bar" onSubmit={search}>
-            <label className="sr-only" htmlFor="keyword">
-              搜索标签
-            </label>
-            <span aria-hidden="true">⌕</span>
-            <input
-              id="keyword"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder="搜索小说标签"
-            />
-            <select
-              aria-label="搜索范围"
-              value={target}
-              onChange={(e) =>
-                setTarget(e.target.value as RemoteQuery["target"])
-              }
-            >
-              <option value="partial_match_for_tags">标签部分匹配</option>
-              <option value="exact_match_for_tags">标签完全匹配</option>
-              <option value="keyword">关键词</option>
-            </select>
-            <button
-              className="primary"
-              disabled={busy || (nativeAvailable && !account)}
-            >
-              搜索小说
-            </button>
-          </form>
           {error && (
             <p className="error" role="alert">
               {error}
             </p>
           )}
-          <main className="workspace">
-            <FilterPanel
-              rules={rules}
-              onChange={setRules}
-              onRestore={restoreDefaults}
-              onSaveDefault={saveDefaults}
-            />
-            <section className="results" aria-label="搜索结果">
-              <div className="results-toolbar">
-                <div>
-                  <h2>
-                    {query
-                      ? `「${query.keyword}」的搜索结果`
-                      : "从一个关键词开始"}
-                  </h2>
-                  <p role="status">
-                    已获取 {items.length} 篇 · 筛选后 {results.length} 篇
-                  </p>
-                </div>
-                <label className="sort-label">
-                  排序
-                  <select
-                    aria-label="排序"
-                    value={rules.sort[0].field}
-                    onChange={(e) =>
-                      setRules({
-                        ...rules,
-                        sort: sortRules(
-                          e.target.value as SortField,
-                          rules.sort[0].direction,
-                        ),
-                      })
-                    }
-                  >
-                    <option value="bookmarks">收藏数</option>
-                    <option value="views">浏览数</option>
-                    <option value="publishedAt">发布日期</option>
-                  </select>
-                  <select
-                    aria-label="排序方向"
-                    value={rules.sort[0].direction}
-                    onChange={(e) =>
-                      setRules({
-                        ...rules,
-                        sort: sortRules(
-                          rules.sort[0].field,
-                          e.target.value as "asc" | "desc",
-                        ),
-                      })
-                    }
-                  >
-                    <option value="desc">降序</option>
-                    <option value="asc">升序</option>
-                  </select>
-                </label>
-              </div>
-              {!results.length && (
-                <div className="empty">
-                  <span aria-hidden="true">文</span>
-                  <h3>
-                    {query
-                      ? "当前没有符合条件的作品"
-                      : "你的下一篇故事，在这里"}
-                  </h3>
-                  <p>
-                    {query
-                      ? "调整筛选条件，或继续获取更多候选。"
-                      : "输入标签或关键词，寻找想读的小说。"}
-                  </p>
-                </div>
-              )}
-              <div className="novel-list">
-                {results.map((novel) => (
-                  <article className="novel-card" key={novel.id}>
-                    <div className="novel-mark" aria-hidden="true">
-                      {novel.title.slice(0, 1)}
-                    </div>
-                    <div className="novel-info">
-                      <div className="novel-meta">
-                        {novel.author} <span>·</span>{" "}
-                        {novel.publishedAt.slice(0, 10)}
-                      </div>
-                      <h3>
-                        <button onClick={() => setReading(novel.id)}>
-                          {novel.title}
-                        </button>
-                      </h3>
-                      <p>{novel.caption}</p>
-                      <div className="tags">
-                        {novel.tags.map((tag) => (
-                          <span key={tag}>#{tag}</span>
-                        ))}
-                      </div>
-                      <div className="statistics">
-                        <span>{number(novel.textLength)} 字</span>
-                        <span>收藏 {number(novel.bookmarks)}</span>
-                        <span>浏览 {number(novel.views)}</span>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-              {cursor && (
-                <button
-                  className="load-more"
-                  disabled={busy}
-                  onClick={session.loadMore}
-                >
-                  {busy ? "正在获取…" : "继续获取 · 更新排序"}
-                </button>
-              )}
-              {query && !cursor && !busy && (
-                <p className="end-note">
-                  当前没有更多可获取的结果，覆盖范围以 Pixiv 返回为准。
+          <main className="results" aria-label="搜索结果">
+            <div className="results-toolbar">
+              <div>
+                <h2>{query ? `「${query.keyword}」的搜索结果` : "小说搜索"}</h2>
+                <p role="status">
+                  已获取 {items.length} 篇 · 筛选后 {results.length} 篇
                 </p>
-              )}
-            </section>
+              </div>
+              <div className="toolbar-actions">
+                <button
+                  className={
+                    filtersOpen ? "filter-toggle open" : "filter-toggle"
+                  }
+                  aria-expanded={filtersOpen}
+                  aria-controls="advanced-filters"
+                  onClick={() => setFiltersOpen((open) => !open)}
+                >
+                  高级筛选
+                  {activeFilters(rules) > 0 && (
+                    <span className="badge">{activeFilters(rules)}</span>
+                  )}
+                </button>
+                <SortFields rules={rules} onChange={setRules} />
+              </div>
+            </div>
+            {filtersOpen && (
+              <FilterPanel
+                rules={rules}
+                onChange={setRules}
+                onRestore={restoreDefaults}
+                onSaveDefault={saveDefaults}
+              />
+            )}
+            {!results.length && (
+              <div className="empty">
+                <h3>{query ? "当前没有符合条件的作品" : "输入标签开始搜索"}</h3>
+                <p>
+                  {query
+                    ? "调整筛选条件，或继续获取更多候选。"
+                    : "获取后可按收藏、浏览、字数和标签筛选。"}
+                </p>
+              </div>
+            )}
+            <div className="novel-list">
+              {results.map((novel) => (
+                <article className="novel-card" key={novel.id}>
+                  <div className="novel-info">
+                    {novel.series && (
+                      <div className="series">{novel.series.title}</div>
+                    )}
+                    <h3>
+                      <button onClick={() => setReading(novel.id)}>
+                        {novel.title}
+                      </button>
+                    </h3>
+                    <div className="novel-meta">
+                      <span className="author">{novel.author}</span>
+                      <span>{novel.publishedAt.slice(0, 10)}</span>
+                    </div>
+                    <p>{novel.caption}</p>
+                    <div className="tags">
+                      {novel.tags.map((tag) => (
+                        <span key={tag}>#{tag}</span>
+                      ))}
+                    </div>
+                    <div className="statistics">
+                      <span>{number(novel.textLength)} 字</span>
+                      <span className="bookmarks">
+                        <span aria-hidden="true">♥</span> 收藏{" "}
+                        {number(novel.bookmarks)}
+                      </span>
+                      <span>浏览 {number(novel.views)}</span>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {cursor && (
+              <button
+                className="load-more"
+                disabled={busy}
+                onClick={session.loadMore}
+              >
+                {busy ? "正在获取…" : "继续获取 · 更新排序"}
+              </button>
+            )}
+            {query && !cursor && !busy && (
+              <p className="end-note">
+                当前没有更多可获取的结果，覆盖范围以 Pixiv 返回为准。
+              </p>
+            )}
           </main>
         </>
       )}
