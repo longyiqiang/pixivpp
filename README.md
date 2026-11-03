@@ -27,6 +27,6 @@ npm run tauri build
 
 技术栈：Tauri 2 / Rust / React / TypeScript / Vite。`npm run dev` 仅预览界面，浏览器不提供账号与在线接口功能。
 
-[开发范围](docs/scope.md) · [接口与登录说明](docs/pixiv-api.md)
+[开发范围](docs/scope.md) · [路线图](docs/roadmap.md) · [接口与登录说明](docs/pixiv-api.md)
 
 MIT License。非 Pixiv 官方项目，接口可能变更；许可证不适用于 Pixiv 作品内容。
