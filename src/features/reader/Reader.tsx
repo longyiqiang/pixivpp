@@ -4,6 +4,7 @@ import type { NovelProvider } from "../../providers/novel-provider";
 import type { ReadingSettings } from "../settings/preferences";
 import { asError } from "../../platform/pixiv";
 import { readerDocument } from "./document";
+import { ReadingPanel } from "./ReadingPanel";
 
 export function Reader({
   id,
@@ -22,6 +23,7 @@ export function Reader({
 }) {
   const [content, setContent] = useState<NovelContent | null>(null);
   const [error, setError] = useState("");
+  const [panelOpen, setPanelOpen] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     setContent(null);
@@ -43,7 +45,7 @@ export function Reader({
         ? readerDocument(
             content.title,
             content.author || author,
-            content.text ?? content.paragraphs.join("\n"),
+            content.text,
             reading,
           )
         : "",
@@ -56,49 +58,16 @@ export function Reader({
     >
       <div className="reader-toolbar">
         <button onClick={close}>← 返回结果</button>
-        <div className="reader-controls">
-          <label>
-            主题
-            <select
-              value={reading.theme}
-              onChange={(e) =>
-                onReadingChange({
-                  ...reading,
-                  theme: e.target.value as ReadingSettings["theme"],
-                  customColors: false,
-                })
-              }
-            >
-              <option value="paper">暖纸</option>
-              <option value="day">日间</option>
-              <option value="night">夜间</option>
-            </select>
-          </label>
-          <label>
-            字号
-            <input
-              aria-label="字号"
-              type="range"
-              min="12"
-              max="40"
-              value={reading.fontSize}
-              onChange={(e) =>
-                onReadingChange({
-                  ...reading,
-                  fontSize: Number(e.target.value),
-                })
-              }
-            />
-          </label>
-          {reading.customCss && (
-            <button
-              onClick={() => onReadingChange({ ...reading, customCss: "" })}
-            >
-              关闭自定义样式
-            </button>
-          )}
-        </div>
+        <button
+          aria-expanded={panelOpen}
+          onClick={() => setPanelOpen((open) => !open)}
+        >
+          排版
+        </button>
       </div>
+      {panelOpen && (
+        <ReadingPanel reading={reading} onChange={onReadingChange} />
+      )}
       {error && (
         <p className="error reader-status" role="alert">
           {error}

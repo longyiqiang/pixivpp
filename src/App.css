@@ -358,49 +358,6 @@ a {
   gap: 20px;
   border-bottom: 1px solid #8882;
 }
-.reader-controls {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.reader-controls label {
-  font-size: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.reader-controls select {
-  font-size: 12px;
-}
-.reader-controls input {
-  width: 95px;
-}
-.reader-content {
-  max-width: 38em;
-  margin: auto;
-  padding: 50px clamp(20px, 6vw, 80px) 60px;
-  font-family: "Songti SC", "Noto Serif CJK SC", serif;
-  line-height: 1.85;
-}
-.reader-content h1 {
-  font-size: 1.6em;
-  margin: 15px 0;
-}
-.reader-author {
-  font-size: 13px;
-  opacity: 0.6;
-  margin-bottom: 40px;
-}
-.reader-content p {
-  margin: 0 0 1.2em;
-}
-.reader-end {
-  font-size: 13px;
-  text-align: center;
-  opacity: 0.5;
-  margin-top: 40px;
-}
 .theme-day {
   background: #fff;
 }
@@ -409,13 +366,12 @@ a {
   color: #d0d5cd;
 }
 .theme-night .reader-toolbar button,
+.theme-night .reading-panel button,
+.theme-night .css-editor,
 .theme-night select {
   background: #303a33;
   color: #d0d5cd;
   border-color: #4b584e;
-}
-.theme-night .eyebrow {
-  color: #9cb09d;
 }
 @media (max-width: 760px) {
   .app-shell {
@@ -468,9 +424,6 @@ a {
   .search-bar button {
     font-size: 13px;
     padding: 12px;
-  }
-  .reader-content {
-    padding-top: 32px;
   }
   .brand {
     font-size: 25px;
@@ -577,9 +530,6 @@ a {
   cursor: pointer;
   color: #54735f;
 }
-.settings-card details input {
-  margin-bottom: 15px;
-}
 .css-editor {
   width: 100%;
   min-height: 150px;
@@ -606,14 +556,24 @@ a {
   font-size: 11px;
   color: #718078;
 }
-.settings-actions {
-  display: flex;
-  gap: 12px;
-  padding: 12px 0 25px;
-}
 .save-message {
   font-size: 13px;
   color: #315b49;
+}
+.reading-panel {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid #8882;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+.filters .range-fields {
+  margin-bottom: 20px;
+}
+.filters .range-fields label {
+  margin: 0;
+  gap: 4px;
 }
 .reader-frame {
   display: block;

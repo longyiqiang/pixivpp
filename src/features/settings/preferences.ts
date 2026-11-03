@@ -17,13 +17,11 @@ export interface Preferences {
   version: 1;
   reading: ReadingSettings;
   search: { keyword: string; target: RemoteQuery["target"]; local: LocalRules };
-  source: "pixiv" | "demo";
 }
 export const STORAGE_KEY = "pixivpp.preferences.v1";
 export function defaultPreferences(): Preferences {
   return {
     version: 1,
-    source: "pixiv",
     reading: {
       theme: "paper",
       font: "serif",
@@ -84,7 +82,6 @@ export function parsePreferences(raw: string | null): Preferences {
       : [];
     return {
       version: 1,
-      source: value.source === "demo" ? "demo" : "pixiv",
       reading: {
         theme: ["paper", "day", "night"].includes(reading.theme)
           ? reading.theme

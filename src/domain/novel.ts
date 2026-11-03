@@ -15,6 +15,5 @@ export interface NovelContent {
   id: string;
   title: string;
   author: string;
-  paragraphs: string[];
-  text?: string;
+  text: string;
 }

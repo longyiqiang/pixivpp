@@ -1,45 +1,36 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import type { NovelSummary } from "./domain/novel";
-import { filterAndSort, mergeNovels } from "./features/search/filter";
-import { createSearchPlan } from "./features/search/plan";
+import { useAccount } from "./features/account/useAccount";
+import { filterAndSort } from "./features/search/filter";
+import { FilterPanel } from "./features/search/FilterPanel";
+import { createSearchPlan, validateRules } from "./features/search/plan";
 import type {
   LocalRules,
   RemoteQuery,
   SortField,
 } from "./features/search/types";
+import { useSearchSession } from "./features/search/useSearchSession";
 import { Reader } from "./features/reader/Reader";
 import { demoProvider } from "./providers/demo";
 import { Settings } from "./features/settings/Settings";
 import {
+  defaultPreferences,
   loadPreferences,
   savePreferences,
   sortRules,
 } from "./features/settings/preferences";
 import type { Preferences } from "./features/settings/preferences";
-import {
-  accountStatus,
-  asError,
-  listenAccount,
-  nativeAvailable,
-  pixivProvider,
-} from "./platform/pixiv";
-import type { Account, AccountStatus } from "./platform/pixiv";
+import { nativeAvailable, pixivProvider } from "./platform/pixiv";
 import "./App.css";
 
-const splitWords = (text: string) =>
-  text
-    .split(/[,，\n]/)
-    .map((value) => value.trim())
-    .filter(Boolean);
+// Fictional samples keep the browser-only preview usable; the app always uses Pixiv.
+const provider = nativeAvailable ? pixivProvider : demoProvider;
 const number = (value: number | null) =>
   value === null ? "未知" : value.toLocaleString("zh-CN");
 
 export default function App() {
   const [preferences, setPreferences] = useState(loadPreferences);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [account, setAccount] = useState<Account | null>(null);
-  const [accountError, setAccountError] = useState("");
   const [keyword, setKeyword] = useState(preferences.search.keyword);
   const [target, setTarget] = useState<RemoteQuery["target"]>(
     preferences.search.target,
@@ -47,122 +38,49 @@ export default function App() {
   const [rules, setRules] = useState<LocalRules>(() =>
     structuredClone(preferences.search.local),
   );
-  const provider = preferences.source === "demo" ? demoProvider : pixivProvider;
-  function onAccount(status: AccountStatus) {
-    setAccountError(status.error ?? "");
-    if (!status.error) {
-      request.current?.abort();
-      setItems([]);
-      setCursor(null);
-      setQuery(null);
-      setReading(null);
-      setBusy(false);
-      setError("");
-      setAccount(status.account);
-    }
-  }
+  const [reading, setReading] = useState<string | null>(null);
+  const session = useSearchSession(provider);
+  const { items, query, cursor, busy, error } = session;
+  const {
+    account,
+    error: accountError,
+    update: onAccount,
+  } = useAccount(() => {
+    session.reset();
+    setReading(null);
+  });
   useEffect(() => {
-    if (!nativeAvailable) return;
-    let alive = true;
-    let unlisten: (() => void) | undefined;
-    let receivedEvent = false;
-    listenAccount((status) => {
-      receivedEvent = true;
-      if (alive) onAccount(status);
-    })
-      .then((stop) => {
-        if (alive) unlisten = stop;
-        else stop();
-      })
-      .catch((reason) => {
-        if (alive) setAccountError(asError(reason).message);
-      });
-    accountStatus()
-      .then((status) => {
-        if (alive && !receivedEvent) onAccount(status);
-      })
-      .catch((reason) => {
-        if (alive && !receivedEvent) setAccountError(asError(reason).message);
-      });
-    return () => {
-      alive = false;
-      unlisten?.();
-    };
-  }, []);
+    window.scrollTo(0, 0);
+  }, [settingsOpen, reading]);
+  const results = useMemo(() => filterAndSort(items, rules), [items, rules]);
+
   function updatePreferences(next: Preferences) {
     savePreferences(next);
-    if (next.source !== preferences.source) {
-      request.current?.abort();
-      setItems([]);
-      setCursor(null);
-      setQuery(null);
-      setReading(null);
-      setBusy(false);
-    }
     setPreferences(next);
   }
   function restoreDefaults() {
-    request.current?.abort();
-    setBusy(false);
-    setItems([]);
-    setCursor(null);
-    setQuery(null);
+    session.reset();
     setKeyword(preferences.search.keyword);
     setTarget(preferences.search.target);
     setRules(structuredClone(preferences.search.local));
   }
-  const [items, setItems] = useState<NovelSummary[]>([]);
-  const [query, setQuery] = useState<RemoteQuery | null>(null);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [reading, setReading] = useState<string | null>(null);
-  const request = useRef<AbortController | null>(null);
-  useEffect(() => window.scrollTo(0, 0), [settingsOpen, reading]);
-  const results = useMemo(() => filterAndSort(items, rules), [items, rules]);
-  useEffect(() => () => request.current?.abort(), []);
-
-  async function fetchPage(
-    remote: RemoteQuery,
-    next: string | null,
-    reset: boolean,
-  ) {
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    setBusy(true);
-    setError("");
-    if (reset) {
-      setItems([]);
-      setCursor(null);
-      setQuery(remote);
-    }
-    try {
-      const page = await provider.search(remote, next, controller.signal);
-      if (request.current !== controller || controller.signal.aborted) return;
-      setItems((previous) => mergeNovels(reset ? [] : previous, page.items));
-      setCursor(page.nextCursor);
-    } catch (reason) {
-      if (!controller.signal.aborted)
-        setError(
-          reason instanceof Error ? reason.message : "搜索失败，请重试。",
-        );
-    } finally {
-      if (request.current === controller) setBusy(false);
-    }
+  function saveDefaults() {
+    validateRules(rules);
+    updatePreferences({
+      ...preferences,
+      search: { keyword, target, local: structuredClone(rules) },
+    });
   }
-
   function search(event: FormEvent) {
     event.preventDefault();
     try {
-      const plan = createSearchPlan({
-        keyword,
-        target,
-        local: rules,
-      });
-      void fetchPage(plan.remote, null, true);
+      session.search(
+        createSearchPlan({ keyword, target, local: rules }).remote,
+      );
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "搜索条件无效。");
+      session.setError(
+        reason instanceof Error ? reason.message : "搜索条件无效。",
+      );
     }
   }
 
@@ -181,22 +99,22 @@ export default function App() {
         </button>
         <div className="header-actions">
           <span className="stage">
-            {preferences.source === "demo"
-              ? "演示样例"
-              : account
-                ? account.name
-                : "未登录"}
+            {!nativeAvailable ? "演示样例" : account ? account.name : "未登录"}
           </span>
           <button onClick={() => setSettingsOpen(true)}>设置</button>
         </div>
       </header>
       {settingsOpen ? (
         <Settings
-          preferences={preferences}
           account={account}
           accountError={accountError}
-          onSave={updatePreferences}
           onAccount={onAccount}
+          onResetReading={() =>
+            updatePreferences({
+              ...preferences,
+              reading: defaultPreferences().reading,
+            })
+          }
           close={() => setSettingsOpen(false)}
         />
       ) : reading ? (
@@ -209,7 +127,7 @@ export default function App() {
             try {
               updatePreferences({ ...preferences, reading: value });
             } catch {
-              setError("阅读设置保存失败。");
+              session.setError("阅读设置保存失败。");
             }
           }}
           close={() => setReading(null)}
@@ -217,7 +135,7 @@ export default function App() {
       ) : (
         <>
           <div className="demo-notice">
-            {preferences.source === "demo" ? (
+            {!nativeAvailable ? (
               "当前使用虚构样例，可搜索「原创」「日常」或「科幻」。"
             ) : account ? (
               "从 Pixiv 获取候选，在本地自由筛选和排序。"
@@ -258,7 +176,7 @@ export default function App() {
             </select>
             <button
               className="primary"
-              disabled={busy || (preferences.source === "pixiv" && !account)}
+              disabled={busy || (nativeAvailable && !account)}
             >
               搜索小说
             </button>
@@ -269,81 +187,12 @@ export default function App() {
             </p>
           )}
           <main className="workspace">
-            <aside className="filters">
-              <div className="section-top">
-                <h2>精细筛选</h2>
-                <button className="text-button" onClick={restoreDefaults}>
-                  恢复默认
-                </button>
-              </div>
-              <label>
-                排除标签<small>完全匹配，多个用逗号分隔</small>
-                <input
-                  value={rules.excludedTags.join(",")}
-                  placeholder="恐怖, 悲剧"
-                  onChange={(e) =>
-                    setRules({
-                      ...rules,
-                      excludedTags: e.target.value.split(/[,，]/),
-                    })
-                  }
-                />
-              </label>
-              <label>
-                排除关键词<small>匹配标题与简介，多个用逗号分隔</small>
-                <input
-                  value={rules.excludedKeywords.join(",")}
-                  placeholder="不想看到的内容"
-                  onChange={(e) =>
-                    setRules({
-                      ...rules,
-                      excludedKeywords: e.target.value.split(/[,，]/),
-                    })
-                  }
-                  onBlur={() =>
-                    setRules((current) => ({
-                      ...current,
-                      excludedKeywords: splitWords(
-                        current.excludedKeywords.join(","),
-                      ),
-                    }))
-                  }
-                />
-              </label>
-              {(
-                [
-                  { key: "bookmarks", label: "最低收藏数" },
-                  { key: "views", label: "最低浏览数" },
-                  { key: "textLength", label: "最少字数" },
-                ] as const
-              ).map((field) => (
-                <label key={field.key}>
-                  {field.label}
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    placeholder="不限"
-                    value={rules[field.key].min ?? ""}
-                    onChange={(e) =>
-                      setRules({
-                        ...rules,
-                        [field.key]: {
-                          ...rules[field.key],
-                          min:
-                            e.target.value === ""
-                              ? undefined
-                              : Math.max(0, Number(e.target.value)),
-                        },
-                      })
-                    }
-                  />
-                </label>
-              ))}
-              <p className="filter-note">
-                筛选仅作用于已获取结果。更换条件无需重新获取。
-              </p>
-            </aside>
+            <FilterPanel
+              rules={rules}
+              onChange={setRules}
+              onRestore={restoreDefaults}
+              onSaveDefault={saveDefaults}
+            />
             <section className="results" aria-label="搜索结果">
               <div className="results-toolbar">
                 <div>
@@ -443,7 +292,7 @@ export default function App() {
                 <button
                   className="load-more"
                   disabled={busy}
-                  onClick={() => query && void fetchPage(query, cursor, false)}
+                  onClick={session.loadMore}
                 >
                   {busy ? "正在获取…" : "继续获取 · 更新排序"}
                 </button>

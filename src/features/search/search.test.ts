@@ -152,7 +152,7 @@ describe("demo provider contract", () => {
     expect(merged).toHaveLength(6);
     expect(filterAndSort(merged, defaultRules())[0].id).toBe("demo-5");
     expect(
-      (await demoProvider.read("demo-1", signal)).paragraphs.length,
+      (await demoProvider.read("demo-1", signal)).text.length,
     ).toBeGreaterThan(0);
   });
   it("rejects cancelled requests and missing works", async () => {

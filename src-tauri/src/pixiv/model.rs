@@ -76,7 +76,6 @@ pub struct NovelContent {
     pub title: String,
     pub author: String,
     pub text: String,
-    pub paragraphs: Vec<String>,
 }
 
 pub fn string_id(value: &Value) -> Option<String> {
