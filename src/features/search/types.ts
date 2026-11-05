@@ -1,4 +1,4 @@
-import type { NovelSummary } from "../../domain/novel";
+import type { NovelSummary, WorkKind } from "../../domain/novel";
 
 export interface RemoteQuery {
   keyword: string;
@@ -7,6 +7,18 @@ export interface RemoteQuery {
   startDate?: string;
   endDate?: string;
 }
+
+export type FeedKind = "recommended" | "follow" | "new";
+export const feedLabels: Record<FeedKind, string> = {
+  recommended: "推荐",
+  follow: "关注新作",
+  new: "新作",
+};
+// What a result list currently shows: a search, a feed, or one author's works.
+export type Listing =
+  | { type: "search"; query: RemoteQuery }
+  | { type: "feed"; kind: FeedKind }
+  | { type: "works"; authorId: string; kind: WorkKind };
 
 export interface NumberRange {
   min?: number;

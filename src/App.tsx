@@ -1,17 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import type { NovelSummary } from "./domain/novel";
 import { useAccount } from "./features/account/useAccount";
+import { AuthorPage } from "./features/author/AuthorPage";
 import { filterAndSort } from "./features/search/filter";
 import {
   activeFilters,
   FilterPanel,
   SortFields,
 } from "./features/search/FilterPanel";
+import { NovelCard } from "./features/search/NovelCard";
 import { createSearchPlan, validateRules } from "./features/search/plan";
-import type { LocalRules, RemoteQuery } from "./features/search/types";
+import { feedLabels } from "./features/search/types";
+import type {
+  FeedKind,
+  LocalRules,
+  RemoteQuery,
+} from "./features/search/types";
 import { useSearchSession } from "./features/search/useSearchSession";
 import { Reader } from "./features/reader/Reader";
-import { demoProvider } from "./providers/demo";
 import { Settings } from "./features/settings/Settings";
 import {
   defaultPreferences,
@@ -19,13 +26,13 @@ import {
   savePreferences,
 } from "./features/settings/preferences";
 import type { Preferences } from "./features/settings/preferences";
-import { nativeAvailable, pixivProvider } from "./platform/pixiv";
+import { pixivProvider as provider } from "./platform/pixiv";
 import "./App.css";
 
-// Fictional samples keep the browser-only preview usable; the app always uses Pixiv.
-const provider = nativeAvailable ? pixivProvider : demoProvider;
-const number = (value: number | null) =>
-  value === null ? "未知" : value.toLocaleString("zh-CN");
+// Pages opened on top of the home list; the last one is visible.
+type View =
+  | { type: "reader"; id: string; author: string; authorId: string | null }
+  | { type: "author"; id: string; name: string };
 
 export default function App() {
   const [preferences, setPreferences] = useState(loadPreferences);
@@ -37,22 +44,52 @@ export default function App() {
   const [rules, setRules] = useState<LocalRules>(() =>
     structuredClone(preferences.search.local),
   );
-  const [reading, setReading] = useState<string | null>(null);
+  const [views, setViews] = useState<View[]>([]);
+  const current = views[views.length - 1] ?? null;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const session = useSearchSession(provider);
-  const { items, query, cursor, busy, error } = session;
+  const { items, listing, cursor, busy, error } = session;
   const {
     account,
     error: accountError,
     update: onAccount,
   } = useAccount(() => {
     session.reset();
-    setReading(null);
+    setViews([]);
   });
+  const ready = account !== null;
+  // Every account status creates a new object, so the home feed reloads after each reset.
+  useEffect(() => {
+    if (ready) session.feed("recommended");
+  }, [account]);
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [settingsOpen, reading]);
+  }, [settingsOpen, views]);
   const results = useMemo(() => filterAndSort(items, rules), [items, rules]);
+
+  function openNovel(novel: NovelSummary) {
+    setViews((previous) => [
+      ...previous,
+      {
+        type: "reader",
+        id: novel.id,
+        author: novel.author,
+        authorId: novel.authorId,
+      },
+    ]);
+  }
+  // Returns to an author already in the stack so that back never loops between pages.
+  function openAuthor(id: string, name: string) {
+    setViews((previous) => {
+      const opened = previous.findIndex(
+        (view) => view.type === "author" && view.id === id,
+      );
+      return opened >= 0
+        ? previous.slice(0, opened + 1)
+        : [...previous, { type: "author", id, name }];
+    });
+  }
+  const closeView = () => setViews((previous) => previous.slice(0, -1));
 
   function updatePreferences(next: Preferences) {
     savePreferences(next);
@@ -83,19 +120,25 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div
+      className={
+        !settingsOpen && current?.type === "reader"
+          ? "app-shell reading"
+          : "app-shell"
+      }
+    >
       <header className="app-header">
         <button
           className="brand brand-button"
           onClick={() => {
             setSettingsOpen(false);
-            setReading(null);
+            setViews([]);
           }}
         >
           pixiv<span>pp</span>
           <small>小说</small>
         </button>
-        {!settingsOpen && !reading && (
+        {!settingsOpen && !current && ready && (
           <form className="search-bar" onSubmit={search}>
             <label className="sr-only" htmlFor="keyword">
               搜索标签
@@ -118,18 +161,13 @@ export default function App() {
               <option value="exact_match_for_tags">标签完全匹配</option>
               <option value="keyword">关键词</option>
             </select>
-            <button
-              className="primary"
-              disabled={busy || (nativeAvailable && !account)}
-            >
+            <button className="primary" disabled={busy}>
               搜索
             </button>
           </form>
         )}
         <div className="header-actions">
-          <span className="stage">
-            {!nativeAvailable ? "演示样例" : account ? account.name : "未登录"}
-          </span>
+          <span className="stage">{account ? account.name : "未登录"}</span>
           <button onClick={() => setSettingsOpen(true)}>设置</button>
         </div>
       </header>
@@ -154,11 +192,11 @@ export default function App() {
           }}
           close={() => setSettingsOpen(false)}
         />
-      ) : reading ? (
+      ) : current?.type === "reader" ? (
         <Reader
-          id={reading}
+          id={current.id}
           provider={provider}
-          author={items.find((item) => item.id === reading)?.author ?? ""}
+          author={current.author}
           reading={preferences.reading}
           onReadingChange={(value) => {
             try {
@@ -167,37 +205,63 @@ export default function App() {
               session.setError("阅读设置保存失败。");
             }
           }}
-          close={() => setReading(null)}
+          onAuthor={
+            current.authorId
+              ? () => openAuthor(current.authorId!, current.author)
+              : undefined
+          }
+          close={closeView}
         />
-      ) : (
+      ) : !ready ? (
+        <main className="results">
+          <div className="empty">
+            <h3>需要登录</h3>
+            <p>登录 Pixiv 后才能查看推荐、搜索和阅读小说。</p>
+            <button className="primary" onClick={() => setSettingsOpen(true)}>
+              前往登录
+            </button>
+          </div>
+        </main>
+      ) : current ? null : (
         <>
-          <div className="demo-notice">
-            {!nativeAvailable ? (
-              "当前使用虚构样例，可搜索「原创」「日常」或「科幻」。"
-            ) : account ? (
-              "从 Pixiv 获取候选，在本地自由筛选和排序。"
-            ) : (
-              <span>
-                请先在
-                <button
-                  className="text-button"
-                  onClick={() => setSettingsOpen(true)}
-                >
-                  设置
-                </button>
-                中登录 Pixiv，再开始搜索。
-              </span>
-            )}
+          <div className="notice">
+            从 Pixiv 获取候选，在本地自由筛选和排序。
           </div>
           {error && (
             <p className="error" role="alert">
               {error}
             </p>
           )}
-          <main className="results" aria-label="搜索结果">
+          <main className="results" aria-label="小说列表">
+            <nav className="feed-tabs" aria-label="首页列表">
+              {(Object.keys(feedLabels) as FeedKind[]).map((kind) => (
+                <button
+                  key={kind}
+                  className={
+                    listing?.type === "feed" && listing.kind === kind
+                      ? "active"
+                      : ""
+                  }
+                  aria-current={
+                    listing?.type === "feed" && listing.kind === kind
+                      ? "page"
+                      : undefined
+                  }
+                  onClick={() => session.feed(kind)}
+                >
+                  {feedLabels[kind]}
+                </button>
+              ))}
+            </nav>
             <div className="results-toolbar">
               <div>
-                <h2>{query ? `「${query.keyword}」的搜索结果` : "小说搜索"}</h2>
+                <h2>
+                  {listing?.type === "search"
+                    ? `「${listing.query.keyword}」的搜索结果`
+                    : listing?.type === "feed"
+                      ? feedLabels[listing.kind]
+                      : "小说"}
+                </h2>
                 <p role="status">
                   已获取 {items.length} 篇 · 筛选后 {results.length} 篇
                 </p>
@@ -229,46 +293,30 @@ export default function App() {
             )}
             {!results.length && (
               <div className="empty">
-                <h3>{query ? "当前没有符合条件的作品" : "输入标签开始搜索"}</h3>
-                <p>
-                  {query
-                    ? "调整筛选条件，或继续获取更多候选。"
-                    : "获取后可按收藏、浏览、字数和标签筛选。"}
-                </p>
+                <h3>
+                  {busy
+                    ? "正在获取…"
+                    : listing
+                      ? "当前没有符合条件的作品"
+                      : "输入标签开始搜索"}
+                </h3>
+                {!busy && (
+                  <p>
+                    {listing
+                      ? "调整筛选条件，或继续获取更多候选。"
+                      : "获取后可按收藏、浏览、字数和标签筛选。"}
+                  </p>
+                )}
               </div>
             )}
             <div className="novel-list">
               {results.map((novel) => (
-                <article className="novel-card" key={novel.id}>
-                  <div className="novel-info">
-                    {novel.series && (
-                      <div className="series">{novel.series.title}</div>
-                    )}
-                    <h3>
-                      <button onClick={() => setReading(novel.id)}>
-                        {novel.title}
-                      </button>
-                    </h3>
-                    <div className="novel-meta">
-                      <span className="author">{novel.author}</span>
-                      <span>{novel.publishedAt.slice(0, 10)}</span>
-                    </div>
-                    <p>{novel.caption}</p>
-                    <div className="tags">
-                      {novel.tags.map((tag) => (
-                        <span key={tag}>#{tag}</span>
-                      ))}
-                    </div>
-                    <div className="statistics">
-                      <span>{number(novel.textLength)} 字</span>
-                      <span className="bookmarks">
-                        <span aria-hidden="true">♥</span> 收藏{" "}
-                        {number(novel.bookmarks)}
-                      </span>
-                      <span>浏览 {number(novel.views)}</span>
-                    </div>
-                  </div>
-                </article>
+                <NovelCard
+                  key={novel.id}
+                  novel={novel}
+                  onOpen={() => openNovel(novel)}
+                  onAuthor={openAuthor}
+                />
               ))}
             </div>
             {cursor && (
@@ -280,7 +328,7 @@ export default function App() {
                 {busy ? "正在获取…" : "继续获取 · 更新排序"}
               </button>
             )}
-            {query && !cursor && !busy && (
+            {listing && !cursor && !busy && (
               <p className="end-note">
                 当前没有更多可获取的结果，覆盖范围以 Pixiv 返回为准。
               </p>
@@ -288,6 +336,22 @@ export default function App() {
           </main>
         </>
       )}
+      {/* Stays mounted beneath an opened novel so the fetched pages survive going back. */}
+      {ready &&
+        views.map(
+          (view) =>
+            view.type === "author" && (
+              <AuthorPage
+                key={view.id}
+                id={view.id}
+                name={view.name}
+                provider={provider}
+                hidden={settingsOpen || view !== current}
+                onOpen={openNovel}
+                close={closeView}
+              />
+            ),
+        )}
     </div>
   );
 }

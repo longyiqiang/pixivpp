@@ -12,6 +12,7 @@ export function Reader({
   provider,
   reading,
   onReadingChange,
+  onAuthor,
   close,
 }: {
   id: string;
@@ -19,6 +20,7 @@ export function Reader({
   provider: NovelProvider;
   reading: ReadingSettings;
   onReadingChange: (value: ReadingSettings) => void;
+  onAuthor?: () => void;
   close: () => void;
 }) {
   const [content, setContent] = useState<NovelContent | null>(null);
@@ -47,6 +49,7 @@ export function Reader({
             content.author || author,
             content.text,
             reading,
+            content.images,
           )
         : "",
     [content, reading, author],
@@ -57,7 +60,14 @@ export function Reader({
       aria-label="小说阅读器"
     >
       <div className="reader-toolbar">
-        <button onClick={close}>← 返回结果</button>
+        <div className="reader-nav">
+          <button onClick={close}>← 返回</button>
+          {onAuthor && (
+            <button className="reader-author" onClick={onAuthor}>
+              {author || "作者主页"}
+            </button>
+          )}
+        </div>
         <button
           aria-expanded={panelOpen}
           onClick={() => setPanelOpen((open) => !open)}

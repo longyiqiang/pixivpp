@@ -91,7 +91,7 @@
 
 ### 5. 图片与发布
 
-- Rust 自定义协议代理 pximg：只允许 pximg 域名，带 `Referer: https://app-api.pixiv.net/`，磁盘缓存；CSP `img-src` 放行该协议。先用于封面、头像和正文插图，插画浏览复用。
+- Rust 自定义协议代理 pximg 已实现（`image.rs`），用于正文插图和作者头像；封面待接入，插画浏览复用。
 - CI 在 macOS runner 运行 `tauri ios build --no-sign`，发布无签名 IPA，供 AltStore / SideStore 等自签安装。
 - 编写自签说明，要点以编写时各工具文档为准：免费 Apple ID 签名 7 天过期、最多 3 个侧载应用；付费开发者账号 1 年；iOS 16 起需开启开发者模式；更换签名 Apple ID 后钥匙串中的登录信息不可读，需重新登录。
 - 公开分发前评估应用名称：pixiv 标志使用指南要求第三方应用注明并非 pixiv 制作、分发，并避免易与其服务混淆的名称。

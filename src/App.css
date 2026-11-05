@@ -219,19 +219,33 @@ a {
   color: var(--text-3);
   white-space: nowrap;
 }
-.demo-notice {
+.notice {
   color: var(--text-3);
   font-size: 12px;
   margin-top: 16px;
-}
-.demo-notice .text-button {
-  margin: 0 2px;
 }
 
 /* Search results */
 .results {
   margin-top: 20px;
   margin-bottom: 48px;
+}
+.feed-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.feed-tabs button {
+  font-size: 13px;
+  padding: 6px 14px;
+  background: transparent;
+}
+.feed-tabs button:hover {
+  background: var(--surface-hover);
+}
+.feed-tabs button.active {
+  background: var(--text);
+  color: #fff;
 }
 .results-toolbar {
   display: flex;
@@ -457,6 +471,17 @@ a {
 .novel-meta .author {
   color: var(--text-2);
 }
+.author-link {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 400;
+}
+.author-link:hover {
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+}
 .novel-card p {
   font-size: 13px;
   color: var(--text-2);
@@ -485,7 +510,10 @@ a {
 .statistics .bookmarks {
   color: var(--text-2);
 }
-.statistics .bookmarks span {
+.heart {
+  color: var(--text-3);
+}
+.heart.saved {
   color: var(--like);
 }
 .empty {
@@ -501,6 +529,9 @@ a {
 .empty p {
   font-size: 13px;
 }
+.empty .primary {
+  margin-top: 16px;
+}
 .load-more {
   display: block;
   margin: 24px auto 0;
@@ -514,7 +545,75 @@ a {
   text-align: center;
 }
 
-/* Reader */
+/* Author */
+.author-back {
+  font-size: 13px;
+  padding: 6px 14px;
+  margin-bottom: 16px;
+}
+.author-profile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.author-avatar {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  color: var(--text-3);
+  font-size: 28px;
+  font-weight: 600;
+}
+.author-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.author-details {
+  min-width: 0;
+}
+.author-details h1 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.author-details p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Reader: fills the window so the iframe is the only thing that scrolls */
+.app-shell.reading {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app-shell.reading > .app-header {
+  flex: none;
+}
+.app-shell.reading > .reader {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .reader {
   margin: 20px auto;
   border: 1px solid var(--line);
@@ -533,6 +632,7 @@ a {
   border-color: #333;
 }
 .reader-toolbar {
+  flex: none;
   padding: 10px 16px;
   display: flex;
   align-items: center;
@@ -543,6 +643,17 @@ a {
 .reader-toolbar button {
   font-size: 13px;
   padding: 6px 14px;
+}
+.reader-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.reader-toolbar .reader-author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .theme-night button,
 .theme-night select,
@@ -556,10 +667,10 @@ a {
 }
 .reader-frame {
   display: block;
+  flex: 1;
+  min-height: 0;
   border: 0;
   width: 100%;
-  height: calc(100vh - 140px);
-  min-height: 500px;
   background: transparent;
 }
 .reader-status {
@@ -666,6 +777,9 @@ a {
   color: var(--accent);
 }
 .reading-panel {
+  flex: none;
+  max-height: 45vh;
+  overflow: auto;
   margin: 0;
   border: 0;
   border-bottom: 1px solid #8883;
@@ -697,9 +811,6 @@ a {
   }
   .toolbar-actions select {
     max-width: 100px;
-  }
-  .reader-frame {
-    height: calc(100vh - 200px);
   }
   .settings-grid {
     grid-template-columns: 1fr;

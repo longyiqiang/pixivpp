@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { NovelSummary } from "../../domain/novel";
-import { demoProvider } from "../../providers/demo";
 import { filterAndSort, mergeNovels } from "./filter";
 import { createSearchPlan } from "./plan";
 import { defaultRules } from "./types";
@@ -13,11 +12,13 @@ const novel = (
   title: "雨天",
   caption: "普通故事",
   author: "作者",
+  authorId: "1",
   tags: ["原创"],
   publishedAt: "2026-09-01T00:00:00Z",
   bookmarks: 100,
   views: 500,
   textLength: 20000,
+  isBookmarked: false,
   series: null,
   ...changes,
 });
@@ -133,36 +134,5 @@ describe("local filtering and sorting", () => {
     );
     expect(merged).toHaveLength(2);
     expect(merged[0].bookmarks).toBe(1000);
-  });
-});
-
-describe("demo provider contract", () => {
-  it("paginates independently from local rules and loads content on demand", async () => {
-    const signal = new AbortController().signal;
-    const remote = createSearchPlan({
-      keyword: "原创",
-      target: "keyword",
-      local: defaultRules(),
-    }).remote;
-    const first = await demoProvider.search(remote, null, signal);
-    expect(first.items).toHaveLength(3);
-    const second = await demoProvider.search(remote, first.nextCursor, signal);
-    expect(second.nextCursor).toBeNull();
-    const merged = mergeNovels(first.items, second.items);
-    expect(merged).toHaveLength(6);
-    expect(filterAndSort(merged, defaultRules())[0].id).toBe("demo-5");
-    expect(
-      (await demoProvider.read("demo-1", signal)).text.length,
-    ).toBeGreaterThan(0);
-  });
-  it("rejects cancelled requests and missing works", async () => {
-    const controller = new AbortController();
-    controller.abort();
-    await expect(
-      demoProvider.read("demo-1", controller.signal),
-    ).rejects.toThrow();
-    await expect(
-      demoProvider.read("missing", new AbortController().signal),
-    ).rejects.toThrow();
   });
 });

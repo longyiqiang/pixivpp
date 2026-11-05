@@ -1,7 +1,11 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { NovelContent } from "../domain/novel";
-import type { RemoteQuery, SearchPage } from "../features/search/types";
+import type { AuthorProfile, NovelContent, WorkKind } from "../domain/novel";
+import type {
+  FeedKind,
+  RemoteQuery,
+  SearchPage,
+} from "../features/search/types";
 import type { NovelProvider } from "../providers/novel-provider";
 
 export interface Account {
@@ -49,9 +53,41 @@ async function requested<T>(
   signal.throwIfAborted();
   return result;
 }
+// Rust sends relative paths; the protocol's address form differs between platforms.
+const imageSource = (path: string) => convertFileSrc(path, "pximg");
 export const pixivProvider: NovelProvider = {
   search: (query: RemoteQuery, cursor: string | null, signal: AbortSignal) =>
     requested<SearchPage>("pixiv_search", { query, cursor }, signal),
-  read: (id: string, signal: AbortSignal) =>
-    requested<NovelContent>("pixiv_read", { id }, signal),
+  feed: (kind: FeedKind, cursor: string | null, signal: AbortSignal) =>
+    requested<SearchPage>("pixiv_feed", { kind, cursor }, signal),
+  read: async (id: string, signal: AbortSignal) => {
+    const novel = await requested<NovelContent>("pixiv_read", { id }, signal);
+    return {
+      ...novel,
+      images: Object.fromEntries(
+        Object.entries(novel.images).map(([marker, path]) => [
+          marker,
+          imageSource(path),
+        ]),
+      ),
+    };
+  },
+  author: async (id: string, signal: AbortSignal) => {
+    const author = await requested<AuthorProfile>(
+      "pixiv_author",
+      { id },
+      signal,
+    );
+    return {
+      ...author,
+      avatar: author.avatar === null ? null : imageSource(author.avatar),
+    };
+  },
+  authorWorks: (
+    id: string,
+    kind: WorkKind,
+    cursor: string | null,
+    signal: AbortSignal,
+  ) =>
+    requested<SearchPage>("pixiv_author_works", { id, kind, cursor }, signal),
 };

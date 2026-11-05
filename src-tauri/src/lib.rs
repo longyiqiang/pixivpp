@@ -49,6 +49,7 @@ async fn pixiv_logout(
 ) -> Result<(), String> {
     main_window(&window)?;
     state.logout().await?;
+    pixiv::image::clear_cache(&app).await;
     if let Some(login) = app.get_webview_window("pixiv-login") {
         let _ = login.close();
     }
@@ -66,6 +67,16 @@ async fn pixiv_search(
     state.search(query, cursor).await
 }
 #[tauri::command]
+async fn pixiv_feed(
+    window: tauri::WebviewWindow,
+    kind: FeedKind,
+    cursor: Option<String>,
+    state: tauri::State<'_, Arc<PixivService>>,
+) -> Result<SearchPage, String> {
+    main_window(&window)?;
+    state.feed(kind, cursor).await
+}
+#[tauri::command]
 async fn pixiv_read(
     window: tauri::WebviewWindow,
     id: String,
@@ -74,10 +85,31 @@ async fn pixiv_read(
     main_window(&window)?;
     state.read(id).await
 }
+#[tauri::command]
+async fn pixiv_author(
+    window: tauri::WebviewWindow,
+    id: String,
+    state: tauri::State<'_, Arc<PixivService>>,
+) -> Result<AuthorProfile, String> {
+    main_window(&window)?;
+    state.author(id).await
+}
+#[tauri::command]
+async fn pixiv_author_works(
+    window: tauri::WebviewWindow,
+    id: String,
+    kind: WorkKind,
+    cursor: Option<String>,
+    state: tauri::State<'_, Arc<PixivService>>,
+) -> Result<SearchPage, String> {
+    main_window(&window)?;
+    state.author_works(id, kind, cursor).await
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .register_asynchronous_uri_scheme_protocol(pixiv::image::SCHEME, pixiv::image::handle)
         .setup(|app| {
             app.manage(Arc::new(PixivService::new()?));
             Ok(())
@@ -88,7 +120,10 @@ pub fn run() {
             pixiv_import_token,
             pixiv_logout,
             pixiv_search,
-            pixiv_read
+            pixiv_feed,
+            pixiv_read,
+            pixiv_author,
+            pixiv_author_works
         ])
         .run(tauri::generate_context!())
         .expect("error while running pixivpp");
